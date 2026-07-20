@@ -14,100 +14,10 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    <style>
-      :root {
-        --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        --color-navy: #0f172a;
-        --color-navy-light: #1e293b;
-        --color-blue: #2563eb;
-        --color-border: #e2e8f0;
-        --color-bg-subtle: #f8fafc;
-      }
-
-      body {
-        font-family: var(--font-main);
-        background-color: #f8fafc;
-        color: #1e293b;
-        min-height: 100vh;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      .navbar-enterprise {
-        background-color: #ffffff;
-        border-bottom: 1px solid var(--color-border);
-      }
-
-      .enterprise-logo {
-        width: 32px;
-        height: 32px;
-        background-color: var(--color-navy);
-        color: #ffffff;
-        border-radius: 6px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1rem;
-      }
-
-      .card-enterprise {
-        background: #ffffff;
-        border: 1px solid var(--color-border);
-        border-radius: 10px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      }
-
-      .card-header-enterprise {
-        background-color: transparent;
-        border-bottom: 1px solid var(--color-border);
-        padding: 1rem 1.25rem;
-      }
-
-      .upload-box {
-        background-color: #ffffff;
-        border: 1px dashed #cbd5e1;
-        border-radius: 8px;
-        padding: 1.5rem;
-        transition: border-color 0.15s ease-in-out;
-      }
-
-      .upload-box:hover {
-        border-color: var(--color-blue);
-      }
-
-      .prediction-box {
-        background-color: #f8fafc;
-        border: 1px solid var(--color-border);
-        border-radius: 8px;
-        padding: 1rem;
-      }
-
-      .progress {
-        height: 6px;
-        border-radius: 4px;
-        background-color: #e2e8f0;
-      }
-
-      .progress-bar-primary {
-        background-color: var(--color-blue);
-      }
-
-      .progress-bar-navy {
-        background-color: var(--color-navy-light);
-      }
-
-      .ensemble-card {
-        background: #ffffff;
-        border: 1px solid var(--color-border);
-        border-left: 4px solid var(--color-blue);
-        border-radius: 10px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      }
-
-      .text-navy {
-        color: var(--color-navy);
-      }
-    </style>
+    <!-- Custom Enterprise CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
+
   <body>
     <!-- Enterprise Navbar -->
     <nav class="navbar navbar-expand-md navbar-enterprise py-2">
@@ -282,17 +192,10 @@
     </div>
 
     <!-- JS Helper for File Display -->
-    <script>
-      function handleFileChange(input) {
-        const fileLabel = document.getElementById('fileLabel');
-        if (input.files && input.files[0]) {
-          fileLabel.textContent = 'Selected: ' + input.files[0].name;
-          fileLabel.classList.add('text-primary');
-        }
-      }
-    </script>
+    <script src="{{ url_for('static', filename='js/index.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/bootstrap.bundle.min.js"></script>
   </body>
+
 </html>
 
 
