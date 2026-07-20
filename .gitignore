@@ -5,3 +5,4 @@ model/
 *.pt
 *.pth
 *.joblib
+*.ipynb

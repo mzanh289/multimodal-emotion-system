@@ -362,15 +362,107 @@
     <!-- JavaScript Stream & Real API Integration -->
     <script>
       let mediaStream = null;
-      let mediaRecorder = null;
-      let audioChunks = [];
       let detectionInterval = null;
       let isProcessing = false;
       const offscreenCanvas = document.createElement('canvas');
 
+      // Web Audio API WAV PCM Recorder Variables
+      let audioCtx = null;
+      let audioSource = null;
+      let audioProcessor = null;
+      let pcmSamples = [];
+
+      function startAudioRecording(stream) {
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+          audioSource = audioCtx.createMediaStreamSource(stream);
+          audioProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+          pcmSamples = [];
+
+          audioProcessor.onaudioprocess = (e) => {
+            const channelData = e.inputBuffer.getChannelData(0);
+            pcmSamples.push(new Float32Array(channelData));
+          };
+
+          audioSource.connect(audioProcessor);
+          audioProcessor.connect(audioCtx.destination);
+          console.log('[REALTIME AUDIO STAGE 1: CAPTURE] Web Audio API 16kHz PCM WAV recorder initialized successfully.');
+        } catch (err) {
+          console.warn('[REALTIME AUDIO STAGE 1: CAPTURE ERROR] Web Audio API init failed:', err);
+        }
+      }
+
+      function stopAudioRecording() {
+        if (audioProcessor) {
+          try { audioProcessor.disconnect(); } catch (e) {}
+          audioProcessor = null;
+        }
+        if (audioSource) {
+          try { audioSource.disconnect(); } catch (e) {}
+          audioSource = null;
+        }
+        if (audioCtx) {
+          try { audioCtx.close(); } catch (e) {}
+          audioCtx = null;
+        }
+        pcmSamples = [];
+        console.log('[REALTIME AUDIO STAGE 1: CAPTURE] Web Audio API recorder stopped.');
+      }
+
+      function getAudioWavBlob() {
+        if (pcmSamples.length === 0) return null;
+
+        let totalLength = pcmSamples.reduce((acc, curr) => acc + curr.length, 0);
+        if (totalLength === 0) return null;
+
+        let mergedPCM = new Float32Array(totalLength);
+        let offset = 0;
+        for (let chunk of pcmSamples) {
+          mergedPCM.set(chunk, offset);
+          offset += chunk.length;
+        }
+        pcmSamples = []; // Reset sample buffer
+
+        // Convert Float32 PCM to 16-bit PCM WAV
+        const buffer = new ArrayBuffer(44 + mergedPCM.length * 2);
+        const view = new DataView(buffer);
+
+        function writeString(off, str) {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        }
+
+        writeString(0, 'RIFF');
+        view.setUint32(4, 36 + mergedPCM.length * 2, true);
+        writeString(8, 'WAVE');
+        writeString(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, 16000, true);
+        view.setUint32(28, 16000 * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, 'data');
+        view.setUint32(40, mergedPCM.length * 2, true);
+
+        let index = 44;
+        for (let i = 0; i < mergedPCM.length; i++) {
+          let s = Math.max(-1, Math.min(1, mergedPCM[i]));
+          view.setInt16(index, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          index += 2;
+        }
+
+        const wavBlob = new Blob([view], { type: 'audio/wav' });
+        console.log('[REALTIME AUDIO STAGE 1: CAPTURE] Exported PCM WAV Blob:', wavBlob.size, 'bytes, duration:', (totalLength / 16000).toFixed(2), 's');
+        return wavBlob;
+      }
+
       async function startDetection() {
         clearError();
         try {
+          // Reset backend frame buffer
+          fetch('/api/reset_stream', { method: 'POST' }).catch(() => {});
+
           mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
           const videoElem = document.getElementById('webcamVideo');
           videoElem.srcObject = mediaStream;
@@ -387,34 +479,14 @@
           document.getElementById('ensembleStatusBadge').textContent = 'Live Streaming';
           document.getElementById('ensembleStatusBadge').className = 'badge text-bg-success small';
 
-          // Initialize MediaRecorder for audio chunks
-          audioChunks = [];
-          if (window.MediaRecorder) {
-            try {
-              let mimeType = 'audio/webm';
-              if (!MediaRecorder.isTypeSupported('audio/webm')) {
-                if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
-                else if (MediaRecorder.isTypeSupported('audio/ogg')) mimeType = 'audio/ogg';
-                else mimeType = '';
-              }
-              mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
-              mediaRecorder.ondataavailable = (event) => {
-                if (event.data && event.data.size > 0) {
-                  audioChunks.push(event.data);
-                }
-              };
-              mediaRecorder.start(1000);
-            } catch (recorderErr) {
-              console.warn('MediaRecorder init failed, proceeding without audio stream:', recorderErr);
-              mediaRecorder = null;
-            }
-          }
+          // Initialize Web Audio API WAV Recorder
+          startAudioRecording(mediaStream);
 
           const emptyRow = document.getElementById('emptyHistoryRow');
           if (emptyRow) emptyRow.remove();
 
-          // Trigger stream prediction every 1 second
-          detectionInterval = setInterval(captureAndPredict, 1000);
+          // Trigger continuous stream prediction at 10 FPS (every 100ms)
+          detectionInterval = setInterval(captureAndPredict, 100);
         } catch (err) {
           showError('Could not access webcam/microphone: ' + err.message);
         }
@@ -426,10 +498,7 @@
           detectionInterval = null;
         }
 
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-          try { mediaRecorder.stop(); } catch (e) {}
-          mediaRecorder = null;
-        }
+        stopAudioRecording();
 
         if (mediaStream) {
           mediaStream.getTracks().forEach(track => track.stop());
@@ -438,7 +507,6 @@
 
         const videoElem = document.getElementById('webcamVideo');
         videoElem.srcObject = null;
-        audioChunks = [];
         isProcessing = false;
 
         document.getElementById('videoPlaceholder').classList.remove('d-none');
@@ -461,8 +529,9 @@
 
         isProcessing = true;
 
-        offscreenCanvas.width = videoElem.videoWidth;
-        offscreenCanvas.height = videoElem.videoHeight;
+        // Downscale frame to 320x240 for rapid transmission
+        offscreenCanvas.width = 320;
+        offscreenCanvas.height = 240;
         const ctx = offscreenCanvas.getContext('2d');
         ctx.drawImage(videoElem, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
 
@@ -472,16 +541,15 @@
             return;
           }
 
-          let audioBlob = null;
-          if (audioChunks.length > 0) {
-            audioBlob = new Blob(audioChunks, { type: mediaRecorder ? mediaRecorder.mimeType : 'audio/webm' });
-            audioChunks = [];
-          }
+          let audioBlob = getAudioWavBlob();
 
           const formData = new FormData();
           formData.append('frame', imageBlob, 'frame.jpg');
-          if (audioBlob && audioBlob.size > 0) {
-            formData.append('audio', audioBlob, 'audio.webm');
+          if (audioBlob && audioBlob.size > 44) {
+            console.log('[REALTIME AUDIO STAGE 2: TRANSMIT] Transmitting audio blob to backend:', audioBlob.size, 'bytes');
+            formData.append('audio', audioBlob, 'audio.wav');
+          } else {
+            console.log('[REALTIME AUDIO STAGE 2: TRANSMIT] No audio chunk accumulated for this frame tick.');
           }
 
           try {
@@ -504,11 +572,23 @@
           } finally {
             isProcessing = false;
           }
-        }, 'image/jpeg', 0.85);
+        }, 'image/jpeg', 0.8);
       }
 
+
       function updateUI(data) {
-        // Predictions
+        // Handle Buffering State
+        if (data.status === 'buffering') {
+          document.getElementById('rtVideoPred').textContent = data.video_prediction;
+          document.getElementById('realtimeEnsemblePred').textContent = 'Buffering...';
+          if (data.audio_prediction && data.audio_prediction !== 'buffering...') {
+            document.getElementById('rtAudioPred').textContent = data.audio_prediction;
+            renderProbabilityBars('rtAudioBars', data.audio_probabilities || {}, 'progress-bar-primary');
+          }
+          return;
+        }
+
+        // Active Inference State
         const audioPred = data.audio_prediction || '—';
         const videoPred = data.video_prediction || '—';
         const ensemblePred = data.ensemble_prediction || '—';
@@ -538,6 +618,7 @@
           tbody.removeChild(tbody.lastChild);
         }
       }
+
 
       function renderProbabilityBars(containerId, probMap, barClass) {
         const container = document.getElementById(containerId);

@@ -247,8 +247,17 @@ def realtime():
     return render_template('realtime.html')
 
 
+@app.route('/api/reset_stream', methods=['POST'])
+
+def reset_stream():
+    global FRAME_BUFFER
+    FRAME_BUFFER.clear()
+    return jsonify({"status": "success", "message": "Frame buffer reset"})
+
+
 @app.route('/api/predict_realtime', methods=['POST'])
 def predict_realtime():
+
     try:
         timestamp_str = datetime.now().isoformat()
         
@@ -261,16 +270,15 @@ def predict_realtime():
         elif 'image' in request.files:
             file_bytes = request.files['image'].read()
             nparr = np.frombuffer(file_bytes, np.uint8)
-            frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        elif request.is_json and 'image' in request.json:
-            img_data = request.json['image']
+        elif 'image' in request.form:
+            img_data = request.form['image']
             if ',' in img_data:
                 img_data = img_data.split(',')[1]
             file_bytes = base64.b64decode(img_data)
             nparr = np.frombuffer(file_bytes, np.uint8)
             frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        elif 'image' in request.form:
-            img_data = request.form['image']
+        elif request.is_json and 'image' in request.json:
+            img_data = request.json['image']
             if ',' in img_data:
                 img_data = img_data.split(',')[1]
             file_bytes = base64.b64decode(img_data)
@@ -285,63 +293,83 @@ def predict_realtime():
         audio_bytes = None
         if 'audio' in request.files:
             audio_bytes = request.files['audio'].read()
+            print(f"\n[REALTIME AUDIO STAGE 3: DECODE] Received audio file via request.files ({len(audio_bytes)} bytes)")
         elif request.is_json and 'audio' in request.json:
             audio_data = request.json['audio']
             if ',' in audio_data:
                 audio_data = audio_data.split(',')[1]
             audio_bytes = base64.b64decode(audio_data)
+            print(f"\n[REALTIME AUDIO STAGE 3: DECODE] Received audio file via request.json ({len(audio_bytes)} bytes)")
         elif 'audio' in request.form:
             audio_data = request.form['audio']
             if ',' in audio_data:
                 audio_data = audio_data.split(',')[1]
             audio_bytes = base64.b64decode(audio_data)
-            
+            print(f"\n[REALTIME AUDIO STAGE 3: DECODE] Received audio file via request.form ({len(audio_bytes)} bytes)")
+        else:
+            print("\n[REALTIME AUDIO STAGE 3: DECODE] No audio field in incoming request")
+
         if audio_bytes and len(audio_bytes) > 0:
             try:
-                audio_array, sample_rate = librosa.load(io.BytesIO(audio_bytes), sr=None, mono=True)
-            except Exception:
+                audio_array, sample_rate = sf.read(io.BytesIO(audio_bytes))
+                if audio_array.ndim > 1:
+                    audio_array = np.mean(audio_array, axis=1)
+                print(f"[REALTIME AUDIO STAGE 3: DECODE SUCCESS] soundfile decoded audio_array: shape={audio_array.shape}, sr={sample_rate}")
+            except Exception as sf_err:
                 try:
-                    audio_array, sample_rate = sf.read(io.BytesIO(audio_bytes))
-                    if audio_array.ndim > 1:
-                        audio_array = np.mean(audio_array, axis=1)
-                except Exception as audio_err:
-                    print(f"Warning: Failed to decode audio bytes: {audio_err}")
+                    audio_array, sample_rate = librosa.load(io.BytesIO(audio_bytes), sr=None, mono=True)
+                    print(f"[REALTIME AUDIO STAGE 3: DECODE SUCCESS] librosa decoded audio_array: shape={audio_array.shape}, sr={sample_rate}")
+                except Exception as lib_err:
+                    print(f"[REALTIME AUDIO STAGE 3: DECODE ERROR] Failed to decode audio bytes! sf_err: {sf_err}, lib_err: {lib_err}")
                     audio_array = None
 
-        # 3. Feature Extraction
+        # 3. Audio Feature Extraction & Audio Model Prediction
+        audio_pred = 'unknown'
+        audio_labels = {}
         if audio_array is not None and len(audio_array) > 0:
+            print(f"[REALTIME AUDIO STAGE 4: FEATURE EXTRACTION] Passing audio_array ({len(audio_array)} samples) to extract_audio_features()")
             audio_feat = extract_audio_features(audio_array, sample_rate)
+            print(f"[REALTIME AUDIO STAGE 4: FEATURE EXTRACTION SUCCESS] Feature vector shape: {audio_feat.shape}, min: {audio_feat.min():.4f}, max: {audio_feat.max():.4f}")
+            if audio_components is not None:
+                X_audio = audio_feat.reshape(1, -1)
+                X_audio_scaled = audio_components['scaler'].transform(X_audio)
+                y_audio_pred = audio_components['model'].predict(X_audio_scaled)
+                audio_pred = audio_components['encoder'].inverse_transform(y_audio_pred)[0]
+                
+                if hasattr(audio_components['model'], 'predict_proba'):
+                    audio_probs = audio_components['model'].predict_proba(X_audio_scaled)[0]
+                    audio_labels = {
+                        cls: float(prob)
+                        for cls, prob in zip(audio_components['encoder'].classes_, audio_probs)
+                    }
+                else:
+                    audio_labels = {audio_pred: 1.0}
+                print(f"[REALTIME AUDIO STAGE 5: PREDICTION SUCCESS] Audio Prediction: '{audio_pred}', probabilities: {audio_labels}")
         else:
-            audio_feat = np.zeros(422)
-            
-        if len(FRAME_BUFFER) > 0:
-            video_feat = extract_video_features(list(FRAME_BUFFER))
-        else:
-            video_feat = np.zeros(1000)
+            print("[REALTIME AUDIO STAGE 4 & 5: SKIPPED] No audio_array available for feature extraction & prediction.")
 
-        # 4. Perform Inference
-        if audio_components is None or video_components is None:
-            audio_labels = {'happy': 0.65, 'sad': 0.15, 'angry': 0.10, 'neutral': 0.10}
+
+        # 4. Check Rolling Frame Buffer Readiness (Require exactly 8 consecutive frames)
+        if len(FRAME_BUFFER) < 8:
+            return jsonify({
+                "timestamp": timestamp_str,
+                "status": "buffering",
+                "buffer_count": len(FRAME_BUFFER),
+                "audio_prediction": audio_pred if audio_pred != 'unknown' else "buffering...",
+                "video_prediction": f"Buffering ({len(FRAME_BUFFER)}/8)",
+                "ensemble_prediction": "Buffering...",
+                "audio_probabilities": audio_labels,
+                "video_probabilities": {}
+            })
+
+        # 5. Video Feature Extraction on 8 Unique Consecutive Frames
+        video_feat = extract_video_features(list(FRAME_BUFFER))
+
+        # 6. Perform Video Inference
+        if video_components is None:
             video_labels = {'happy': 0.55, 'sad': 0.20, 'angry': 0.15, 'neutral': 0.10}
-            audio_pred = 'happy'
             video_pred = 'happy'
         else:
-            # Audio Prediction
-            X_audio = audio_feat.reshape(1, -1)
-            X_audio_scaled = audio_components['scaler'].transform(X_audio)
-            y_audio_pred = audio_components['model'].predict(X_audio_scaled)
-            audio_pred = audio_components['encoder'].inverse_transform(y_audio_pred)[0]
-            
-            if hasattr(audio_components['model'], 'predict_proba'):
-                audio_probs = audio_components['model'].predict_proba(X_audio_scaled)[0]
-                audio_labels = {
-                    cls: float(prob)
-                    for cls, prob in zip(audio_components['encoder'].classes_, audio_probs)
-                }
-            else:
-                audio_labels = {audio_pred: 1.0}
-                
-            # Video Prediction
             X_video = video_feat.reshape(1, -1)
             X_video_scaled = video_components['scaler'].transform(X_video)
             X_video_pca = video_components['pca'].transform(X_video_scaled)
@@ -359,7 +387,7 @@ def predict_realtime():
             else:
                 video_labels = {video_pred: 1.0}
 
-        # Normalize dictionaries to guarantee sum = 1.0
+        # 7. Normalize Dictionaries to Guarantee Probability Sum = 1.0
         total_a = sum(audio_labels.values())
         if total_a > 0:
             audio_labels = {k: v / total_a for k, v in audio_labels.items()}
@@ -369,10 +397,10 @@ def predict_realtime():
 
         final_prediction = ensemble_predictions(audio_labels, video_labels, weights=(0.5, 0.5))
 
-
-
         return jsonify({
             "timestamp": timestamp_str,
+            "status": "active",
+            "buffer_count": 8,
             "audio_prediction": audio_pred,
             "video_prediction": video_pred,
             "ensemble_prediction": final_prediction,
