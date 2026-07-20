@@ -110,9 +110,9 @@
   </head>
   <body>
     <!-- Enterprise Navbar -->
-    <nav class="navbar navbar-enterprise py-2">
+    <nav class="navbar navbar-expand-md navbar-enterprise py-2">
       <div class="container-fluid px-4">
-        <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="#">
+        <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="{{ url_for('index') }}">
           <div class="enterprise-logo">
             <i class="bi bi-diagram-3-fill"></i>
           </div>
@@ -121,6 +121,17 @@
             <span class="text-muted small" style="font-size: 0.75rem;">Audio-Visual Feature Fusion Engine</span>
           </div>
         </a>
+
+        <!-- Page Navigation Links -->
+        <div class="d-flex align-items-center gap-2 my-2 my-md-0 ms-md-4 me-md-auto">
+          <a href="{{ url_for('index') }}" class="btn btn-sm btn-primary active">
+            <i class="bi bi-upload me-1"></i> File Analysis
+          </a>
+          <a href="{{ url_for('realtime') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-camera-video me-1"></i> Real-time Detection
+          </a>
+        </div>
+
         <div class="d-flex align-items-center gap-3">
           <span class="badge text-secondary border bg-light font-monospace small">v1.0.0</span>
           <span class="text-muted small border-start ps-3"><i class="bi bi-shield-check text-success me-1"></i>System Ready</span>
@@ -128,42 +139,30 @@
       </div>
     </nav>
 
+
     <!-- Main Container -->
     <div class="container py-4">
-      <!-- Breadcrumb / Section Header -->
-      <div class="mb-4">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <h1 class="h4 fw-bold text-navy mb-1">Emotion Analysis Dashboard</h1>
-            <p class="text-secondary small mb-0">Evaluate emotional states from video input via dual-stream machine learning pipeline.</p>
-          </div>
+      <!-- Upload Card with Title, Description & Control Row -->
+      <div class="card-enterprise p-3 p-md-4 mb-4">
+        <div class="mb-3">
+          <h1 class="h4 fw-bold text-navy text-nowrap mb-1">Emotion Analysis Dashboard</h1>
+          <p class="text-secondary small mb-0">Evaluate emotional states from video input via dual-stream machine learning pipeline.</p>
         </div>
-      </div>
 
-      <!-- Compact Upload Section -->
-      <div class="card-enterprise p-3 mb-4">
         <form method="post" enctype="multipart/form-data">
-          <div class="row align-items-center g-3">
-            <div class="col-md-8 col-lg-9">
-              <div class="upload-box d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-3">
-                  <i class="bi bi-file-earmark-play text-secondary fs-4"></i>
-                  <div>
-                    <div class="fw-medium text-dark small mb-0" id="fileLabel">Select target video file for inference</div>
-                    <div class="text-muted small" style="font-size: 0.75rem;">Supported formats: MP4, AVI, MOV</div>
-                  </div>
-                </div>
-                <input type="file" name="file" accept="video/*" required class="form-control form-control-sm w-auto" onchange="handleFileChange(this)" />
-              </div>
+          <div class="row align-items-center g-2 g-md-3">
+            <div class="col-sm-8 col-md-9">
+              <input type="file" name="file" accept="video/*" required class="form-control" id="fileInput" />
             </div>
-            <div class="col-md-4 col-lg-3">
-              <button type="submit" class="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2 fw-medium">
-                <i class="bi bi-play-fill"></i> Run Analysis
+            <div class="col-sm-4 col-md-3">
+              <button type="submit" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2 fw-medium" style="height: 38px;">
+                <i class="bi bi-play-fill fs-5"></i> Run
               </button>
             </div>
           </div>
         </form>
       </div>
+
 
       <!-- Error Notification -->
       {% if error %}
@@ -267,7 +266,7 @@
           <div class="col-md-7 border-end-md">
             <div class="d-flex align-items-center gap-2 mb-2">
               <span class="badge bg-navy text-white px-2 py-1 small" style="background-color: var(--color-navy);">Multimodal Fusion</span>
-              <span class="text-muted small">Equal Weight Averaging (50% / 50%)</span>
+              <span class="text-muted small">Weight Averaging (50% / 50%)</span>
             </div>
             <h3 class="h5 fw-bold text-navy mb-1">Final Ensemble Decision</h3>
             <p class="text-secondary small mb-0">Synthesizes acoustic spectral probabilities and visual expression features into a unified classification.</p>

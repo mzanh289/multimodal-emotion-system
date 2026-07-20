@@ -4,6 +4,45 @@ from skimage.feature import hog
 import os
 
 
+def preprocess_frame_sequence(frame_sequence, target_size=(128, 128), num_frames=8):
+    if frame_sequence is None or len(frame_sequence) == 0:
+        return None
+    
+    frames_list = list(frame_sequence)
+    total = len(frames_list)
+    
+    if total > num_frames:
+        idxs = np.linspace(0, total - 1, num_frames, dtype=int)
+        selected = [frames_list[i] for i in idxs]
+    else:
+        selected = frames_list
+
+    processed = []
+    for frame in selected:
+        if frame is None:
+            continue
+        if len(frame.shape) == 3 and frame.shape[2] == 3:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        elif len(frame.shape) == 3 and frame.shape[2] == 4:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGRA2GRAY)
+        elif len(frame.shape) == 2:
+            gray = frame.copy()
+        else:
+            continue
+            
+        if gray.shape[:2] != target_size:
+            gray = cv2.resize(gray, target_size)
+        processed.append(gray)
+
+    while len(processed) < num_frames:
+        if len(processed) > 0:
+            processed.append(processed[-1].copy())
+        else:
+            processed.append(np.zeros(target_size, dtype=np.uint8))
+
+    return np.array(processed)
+
+
 def sample_frames(video_path, num_frames=8):
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -80,12 +119,12 @@ def temporal_aggregation(features):
     return np.concatenate([mean_f, std_f, delta])
 
 
-def extract_video_features_from_file(video_path, num_frames=8):
+def extract_video_features(frame_sequence, num_frames=8):
     try:
-        frames = sample_frames(video_path, num_frames)
+        frames = preprocess_frame_sequence(frame_sequence, target_size=(128, 128), num_frames=num_frames)
         if frames is None or len(frames) == 0:
-            print("Error: Could not read frames from video")
-            return np.zeros(1000)  
+            print("Error: Could not preprocess frame sequence")
+            return np.zeros(1000)
 
         hog_feats = []
         for frame in frames:
@@ -107,4 +146,19 @@ def extract_video_features_from_file(video_path, num_frames=8):
         
     except Exception as e:
         print(f"Error extracting video features: {e}")
-        return np.zeros(1000) 
+        return np.zeros(1000)
+
+
+def extract_video_features_from_file(video_path, num_frames=8):
+    try:
+        frames = sample_frames(video_path, num_frames)
+        if frames is None or len(frames) == 0:
+            print("Error: Could not read frames from video")
+            return np.zeros(1000)  
+
+        return extract_video_features(frames, num_frames=num_frames)
+        
+    except Exception as e:
+        print(f"Error extracting video features from file: {e}")
+        return np.zeros(1000)
+ 
