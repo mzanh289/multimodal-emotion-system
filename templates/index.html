@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Multimodal Emotion Recognition System — Research Dashboard</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5 CSS & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+      :root {
+        --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        --color-navy: #0f172a;
+        --color-navy-light: #1e293b;
+        --color-blue: #2563eb;
+        --color-border: #e2e8f0;
+        --color-bg-subtle: #f8fafc;
+      }
+
+      body {
+        font-family: var(--font-main);
+        background-color: #f8fafc;
+        color: #1e293b;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .navbar-enterprise {
+        background-color: #ffffff;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .enterprise-logo {
+        width: 32px;
+        height: 32px;
+        background-color: var(--color-navy);
+        color: #ffffff;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+      }
+
+      .card-enterprise {
+        background: #ffffff;
+        border: 1px solid var(--color-border);
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      }
+
+      .card-header-enterprise {
+        background-color: transparent;
+        border-bottom: 1px solid var(--color-border);
+        padding: 1rem 1.25rem;
+      }
+
+      .upload-box {
+        background-color: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        padding: 1.5rem;
+        transition: border-color 0.15s ease-in-out;
+      }
+
+      .upload-box:hover {
+        border-color: var(--color-blue);
+      }
+
+      .prediction-box {
+        background-color: #f8fafc;
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        padding: 1rem;
+      }
+
+      .progress {
+        height: 6px;
+        border-radius: 4px;
+        background-color: #e2e8f0;
+      }
+
+      .progress-bar-primary {
+        background-color: var(--color-blue);
+      }
+
+      .progress-bar-navy {
+        background-color: var(--color-navy-light);
+      }
+
+      .ensemble-card {
+        background: #ffffff;
+        border: 1px solid var(--color-border);
+        border-left: 4px solid var(--color-blue);
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      }
+
+      .text-navy {
+        color: var(--color-navy);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Enterprise Navbar -->
+    <nav class="navbar navbar-enterprise py-2">
+      <div class="container-fluid px-4">
+        <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="#">
+          <div class="enterprise-logo">
+            <i class="bi bi-diagram-3-fill"></i>
+          </div>
+          <div>
+            <span class="fw-semibold text-navy fs-6 d-block lh-1">Multimodal Emotion System</span>
+            <span class="text-muted small" style="font-size: 0.75rem;">Audio-Visual Feature Fusion Engine</span>
+          </div>
+        </a>
+        <div class="d-flex align-items-center gap-3">
+          <span class="badge text-secondary border bg-light font-monospace small">v1.0.0</span>
+          <span class="text-muted small border-start ps-3"><i class="bi bi-shield-check text-success me-1"></i>System Ready</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container py-4">
+      <!-- Breadcrumb / Section Header -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <h1 class="h4 fw-bold text-navy mb-1">Emotion Analysis Dashboard</h1>
+            <p class="text-secondary small mb-0">Evaluate emotional states from video input via dual-stream machine learning pipeline.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Upload Section -->
+      <div class="card-enterprise p-3 mb-4">
+        <form method="post" enctype="multipart/form-data">
+          <div class="row align-items-center g-3">
+            <div class="col-md-8 col-lg-9">
+              <div class="upload-box d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                  <i class="bi bi-file-earmark-play text-secondary fs-4"></i>
+                  <div>
+                    <div class="fw-medium text-dark small mb-0" id="fileLabel">Select target video file for inference</div>
+                    <div class="text-muted small" style="font-size: 0.75rem;">Supported formats: MP4, AVI, MOV</div>
+                  </div>
+                </div>
+                <input type="file" name="file" accept="video/*" required class="form-control form-control-sm w-auto" onchange="handleFileChange(this)" />
+              </div>
+            </div>
+            <div class="col-md-4 col-lg-3">
+              <button type="submit" class="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2 fw-medium">
+                <i class="bi bi-play-fill"></i> Run Analysis
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Error Notification -->
+      {% if error %}
+      <div class="alert alert-danger border-danger-subtle rounded-3 p-3 mb-4" role="alert">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+          <span class="fw-semibold small">Execution Error:</span>
+          <span class="small">{{ error }}</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Results Container -->
+      {% if audio or video %}
+      <div class="row g-4 mb-4">
+        <!-- Audio Model Card -->
+        {% if audio %}
+        <div class="col-md-6">
+          <div class="card-enterprise h-100">
+            <div class="card-header-enterprise d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-soundwave text-primary"></i>
+                <h2 class="h6 fw-semibold text-navy mb-0">Audio Stream Model</h2>
+              </div>
+              <span class="badge text-bg-light border text-secondary fw-normal small">Acoustic Classification</span>
+            </div>
+            <div class="card-body p-3">
+              <div class="prediction-box text-center mb-3">
+                <span class="text-uppercase text-muted fw-semibold small d-block mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">Predicted Emotion</span>
+                <div class="h4 fw-bold text-navy text-capitalize mb-0">{{ audio_pred }}</div>
+              </div>
+
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted fw-medium small">Confidence Matrix</span>
+                <span class="text-muted small" style="font-size: 0.75rem;">Probability</span>
+              </div>
+
+              <div class="vstack gap-2">
+                {% for emotion, prob in audio.items() %}
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-capitalize small text-dark fw-medium">{{ emotion }}</span>
+                    <span class="text-muted small font-monospace">{{ (prob * 100)|int }}%</span>
+                  </div>
+                  <div class="progress">
+                    <div class="progress-bar progress-bar-primary" role="progressbar" style="width: {{ (prob * 100)|int }}%" aria-valuenow="{{ (prob * 100)|int }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Video Model Card -->
+        {% if video %}
+        <div class="col-md-6">
+          <div class="card-enterprise h-100">
+            <div class="card-header-enterprise d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-camera-video text-navy"></i>
+                <h2 class="h6 fw-semibold text-navy mb-0">Visual Stream Model</h2>
+              </div>
+              <span class="badge text-bg-light border text-secondary fw-normal small">Facial Landmark Model</span>
+            </div>
+            <div class="card-body p-3">
+              <div class="prediction-box text-center mb-3">
+                <span class="text-uppercase text-muted fw-semibold small d-block mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">Predicted Emotion</span>
+                <div class="h4 fw-bold text-navy text-capitalize mb-0">{{ video_pred }}</div>
+              </div>
+
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted fw-medium small">Confidence Matrix</span>
+                <span class="text-muted small" style="font-size: 0.75rem;">Probability</span>
+              </div>
+
+              <div class="vstack gap-2">
+                {% for emotion, prob in video.items() %}
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-capitalize small text-dark fw-medium">{{ emotion }}</span>
+                    <span class="text-muted small font-monospace">{{ (prob * 100)|int }}%</span>
+                  </div>
+                  <div class="progress">
+                    <div class="progress-bar progress-bar-navy" role="progressbar" style="width: {{ (prob * 100)|int }}%" aria-valuenow="{{ (prob * 100)|int }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Ensemble Results Section -->
+      {% if final_prediction %}
+      <div class="ensemble-card p-4">
+        <div class="row align-items-center">
+          <div class="col-md-7 border-end-md">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-navy text-white px-2 py-1 small" style="background-color: var(--color-navy);">Multimodal Fusion</span>
+              <span class="text-muted small">Equal Weight Averaging (50% / 50%)</span>
+            </div>
+            <h3 class="h5 fw-bold text-navy mb-1">Final Ensemble Decision</h3>
+            <p class="text-secondary small mb-0">Synthesizes acoustic spectral probabilities and visual expression features into a unified classification.</p>
+          </div>
+          <div class="col-md-5 text-md-end mt-3 mt-md-0">
+            <span class="text-uppercase text-muted fw-semibold small d-block mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">Consensus Classification</span>
+            <div class="h2 fw-bold text-primary text-capitalize mb-0">{{ final_prediction }}</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    <!-- JS Helper for File Display -->
+    <script>
+      function handleFileChange(input) {
+        const fileLabel = document.getElementById('fileLabel');
+        if (input.files && input.files[0]) {
+          fileLabel.textContent = 'Selected: ' + input.files[0].name;
+          fileLabel.classList.add('text-primary');
+        }
+      }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/bootstrap.bundle.min.js"></script>
+  </body>
+</html>
+
+

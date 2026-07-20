@@ -1,0 +1,8 @@
+flask
+numpy
+scikit-learn
+scikit-image
+librosa
+soundfile
+opencv-python
+werkzeug

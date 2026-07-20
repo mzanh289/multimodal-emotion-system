@@ -1,0 +1,7 @@
+# AI models
+model/
+*.pkl
+*.h5
+*.pt
+*.pth
+*.joblib
